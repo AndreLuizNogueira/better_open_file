@@ -1,5 +1,10 @@
 # Changes
 
+## 3.6.10 - 03-12-2026
+
+- iOS 27 / UIScene: o view controller para abrir o arquivo agora é resolvido na hora da chamada a partir da cena ativa (antes era `delegate.window`, que é nil com UIScene e impedia a abertura).
+- iOS: quando não for possível exibir a visualização nem o menu "Abrir em", retorna erro ao Dart em vez de deixar a chamada sem resposta.
+
 ## 3.6.9 - 01-07-2026
 
 - Migração do build Android para o Built-in Kotlin (removidos warnings do Kotlin Gradle Plugin).

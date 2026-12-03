@@ -16,9 +16,8 @@ static NSString *const CHANNEL_NAME = @"open_file";
     FlutterMethodChannel* channel = [FlutterMethodChannel
                                      methodChannelWithName:CHANNEL_NAME
                                      binaryMessenger:[registrar messenger]];
-    UIViewController *viewController =
-    [UIApplication sharedApplication].delegate.window.rootViewController;
-    OpenFilePlugin* instance = [[OpenFilePlugin alloc] initWithViewController:viewController];
+    // o view controller é resolvido na hora de abrir: com UIScene (iOS 27) delegate.window é nil no registro
+    OpenFilePlugin* instance = [[OpenFilePlugin alloc] initWithViewController:nil];
     [registrar addMethodCallDelegate:instance channel:channel];
 }
 
@@ -115,9 +114,16 @@ static NSString *const CHANNEL_NAME = @"open_file";
 //                 }
 //             }
             @try {
+                _viewController = [self topViewController];
                 BOOL previewSucceeded = [_documentController presentPreviewAnimated:YES];
                 if(!previewSucceeded){
-                    [_documentController presentOpenInMenuFromRect:CGRectMake(500,20,100,100) inView:_viewController.view animated:YES];
+                    UIView *view = _viewController.view;
+                    BOOL menuSucceeded = view != nil && [_documentController presentOpenInMenuFromRect:CGRectMake(CGRectGetMidX(view.bounds),CGRectGetMidY(view.bounds),1,1) inView:view animated:YES];
+                    if(!menuSucceeded){
+                        NSDictionary * dict = @{@"message":@"No APP found to open this file。", @"type":@-1};
+                        NSData * jsonData = [NSJSONSerialization dataWithJSONObject:dict options:NSJSONWritingPrettyPrinted error:nil];
+                        result([[NSString alloc] initWithData:jsonData encoding:NSUTF8StringEncoding]);
+                    }
                 }
             }@catch (NSException *exception) {
                 NSDictionary * dict = @{@"message":@"File opened incorrectly。", @"type":@-4};
@@ -155,6 +161,26 @@ static NSString *const CHANNEL_NAME = @"open_file";
 
 - (UIViewController *)documentInteractionControllerViewControllerForPreview:(UIDocumentInteractionController *)controller {
     return  _viewController;
+}
+
+- (UIViewController *)topViewController {
+    UIWindow *window = nil;
+    if (@available(iOS 13.0, *)) {
+        for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+            if (scene.activationState != UISceneActivationStateForegroundActive || ![scene isKindOfClass:[UIWindowScene class]]) continue;
+            for (UIWindow *w in ((UIWindowScene *)scene).windows) {
+                if (w.isKeyWindow) { window = w; break; }
+            }
+            if (window == nil) window = ((UIWindowScene *)scene).windows.firstObject;
+            if (window != nil) break;
+        }
+    }
+    if (window == nil) window = [UIApplication sharedApplication].delegate.window;
+    UIViewController *vc = window.rootViewController;
+    while (vc.presentedViewController != nil && !vc.presentedViewController.isBeingDismissed) {
+        vc = vc.presentedViewController;
+    }
+    return vc;
 }
 
 - (BOOL) isBlankString:(NSString *)string {
